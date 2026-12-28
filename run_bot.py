@@ -57,9 +57,16 @@ FORCAR_POSTAGEM = (
 )
 
 TEST_MODE = (
-    os.getenv("TEST_MODE", "false").lower()
-    == "true"
+    os.getenv("TEST_MODE", "false").strip().lower()
+    in ("true", "1", "yes", "sim")
 )
+
+TEST_PUBLICAR = (
+    os.getenv("TEST_PUBLICAR", "0").strip().lower()
+    in ("true", "1", "yes", "sim")
+)
+
+TEST_TEMA = os.getenv("TEST_TEMA", "1").strip()
 
 
 # ==========================================================
@@ -1198,6 +1205,16 @@ print(
 )
 
 print(
+    f"Modo TEST_PUBLICAR: "
+    f"{str(TEST_PUBLICAR).lower()}"
+)
+
+print(
+    f"Categoria TEST_TEMA: "
+    f"{TEST_TEMA}"
+)
+
+print(
     f"Modo FORCAR_POSTAGEM: "
     f"{str(FORCAR_POSTAGEM).lower()}"
 )
@@ -1218,17 +1235,19 @@ print(
 
 
 # ==========================================================
-# MODO TESTE — RASCUNHO
+# MODO TESTE — RASCUNHO OU PUBLICAÇÃO
 # ==========================================================
 #
 # TEST_MODE=true
+# TEST_TEMA=1 até 7
+# TEST_PUBLICAR=0 ou 1
 #
 # Este modo:
 # - ignora completamente a agenda;
 # - ignora a janela;
-# - gera conteúdo imediatamente;
-# - cria RASCUNHO no Blogger;
-# - não consome o horário 15:00.
+# - permite escolher a categoria;
+# - cria rascunho ou publica de verdade;
+# - não consome o horário da agenda.
 #
 
 if TEST_MODE:
@@ -1246,9 +1265,17 @@ if TEST_MODE:
         "A agenda será ignorada."
     )
 
-    print(
-        "O conteúdo será criado como RASCUNHO."
-    )
+    if TEST_PUBLICAR:
+
+        print(
+            "O conteúdo será PUBLICADO no Blogger."
+        )
+
+    else:
+
+        print(
+            "O conteúdo será criado como RASCUNHO."
+        )
 
     horario_escolhido = (
         f"TESTE-{hora_atual}"
@@ -1267,13 +1294,35 @@ if TEST_MODE:
 
     imagem_engine = ImageEngine()
 
-    categoria = random.choice(
-        CATEGORIAS_EDITORIAIS
-    )
+    try:
+
+        opcao_categoria = int(TEST_TEMA)
+
+    except ValueError:
+
+        print(
+            f"TEST_TEMA inválido: {TEST_TEMA}. "
+            "Informe um número de 1 a 7."
+        )
+
+        raise SystemExit
+
+    if not 1 <= opcao_categoria <= len(CATEGORIAS_EDITORIAIS):
+
+        print(
+            f"Opção de categoria inválida: {opcao_categoria}. "
+            f"Escolha um número de 1 a {len(CATEGORIAS_EDITORIAIS)}."
+        )
+
+        raise SystemExit
+
+    categoria = CATEGORIAS_EDITORIAIS[
+        opcao_categoria - 1
+    ]
 
     print(
         f"Categoria selecionada: "
-        f"{categoria}"
+        f"{categoria} (opção {opcao_categoria})"
     )
 
     # ------------------------------------------------------
@@ -1373,11 +1422,19 @@ if TEST_MODE:
     # BLOGGER
     # ------------------------------------------------------
 
-    service = obter_servico_blogger()
+    service = _servico_blogger()
 
-    print(
-        "Criando rascunho no Blogger..."
-    )
+    if TEST_PUBLICAR:
+
+        print(
+            "Publicando artigo de teste no Blogger..."
+        )
+
+    else:
+
+        print(
+            "Criando rascunho no Blogger..."
+        )
 
     service.posts().insert(
         blogId=BLOG_ID,
@@ -1386,8 +1443,18 @@ if TEST_MODE:
             "content": html,
             "labels": labels
         },
-        isDraft=True
+        isDraft=not TEST_PUBLICAR
     ).execute()
+
+    # A imagem só é registrada depois que o Blogger
+    # confirma a operação de publicação.
+
+    if TEST_PUBLICAR and imagem:
+
+        imagem_engine.registrar_imagem(
+            categoria,
+            imagem
+        )
 
 
     # ------------------------------------------------------
@@ -1408,9 +1475,17 @@ if TEST_MODE:
         "TESTE CONCLUÍDO"
     )
 
-    print(
-        "Rascunho criado com sucesso."
-    )
+    if TEST_PUBLICAR:
+
+        print(
+            "Artigo de teste publicado com sucesso."
+        )
+
+    else:
+
+        print(
+            "Rascunho criado com sucesso."
+        )
 
     print(
         f"Título: {titulo}"
@@ -1767,7 +1842,7 @@ print(
     "Conectando ao Blogger..."
 )
 
-service = obter_servico_blogger()
+service = _servico_blogger()
 
 
 # ==========================================================
@@ -1802,6 +1877,16 @@ service.posts().insert(
     },
     isDraft=False
 ).execute()
+
+# O histórico da imagem só é atualizado depois que
+# o Blogger confirma a publicação.
+
+if imagem:
+
+    imagem_engine.registrar_imagem(
+        categoria,
+        imagem
+    )
 
 
 # ==========================================================
