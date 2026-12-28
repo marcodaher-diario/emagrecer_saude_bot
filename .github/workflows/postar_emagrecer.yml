@@ -8,14 +8,7 @@ on:
 
   workflow_dispatch:
     inputs:
-      test_mode:
-        description: "Ativar modo teste?"
-        type: choice
-        required: true
-        default: "false"
-        options:
-          - "false"
-          - "true"
+      
       test_tema:
         description: "1=Emagrecimento; 2=Metabolismo; 3=Nutrição; 4=Exercícios; 5=Vida saudável; 6=Receitas funcionais; 7=Novidades e técnicas atuais"
         type: choice
@@ -71,7 +64,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           UNSPLASH_API_KEY: ${{ secrets.UNSPLASH_API_KEY }}
-          TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.test_mode || 'false' }}
+          TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
           TEST_TEMA: ${{ github.event.inputs.test_tema || '1' }}
           TEST_PUBLICAR: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.test_publicar || '0' }}
         run: python -u run_bot.py
