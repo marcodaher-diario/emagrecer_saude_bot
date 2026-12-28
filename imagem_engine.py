@@ -1,198 +1,393 @@
+
 # -*- coding: utf-8 -*-
 
 import os
-import requests
+import random
+import unicodedata
+
 from datetime import datetime
-from configuracoes import ARQUIVO_CONTROLE_IMAGENS, DIAS_BLOQUEIO_IMAGEM
+
+from configuracoes import ARQUIVO_CONTROLE_IMAGENS
+
 
 PASTA_ASSETS = "assets"
+
+LIMITE_REGISTROS = 400
+
+EXTENSOES_IMAGENS = (
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".webp"
+)
+
+
+# ==========================================================
+# CATEGORIAS E RESPECTIVAS PASTAS
+# ==========================================================
+
+CATEGORIAS_IMAGENS = {
+
+    "emagrecimento saudável": "emagrecimento",
+
+    "metabolismo": "metabolismo",
+
+    "nutrição": "nutricao",
+
+    "exercícios": "exercicios",
+
+    "vida saudável": "vida_saudavel",
+
+    "receitas funcionais": "receitas_funcionais",
+
+    "novidades e técnicas atuais": "novidades_tecnicas"
+
+}
+
 
 class ImageEngine:
 
     def __init__(self):
-        self.pexels_key = os.getenv("PEXELS_API_KEY")
-        self.unsplash_key = os.getenv("UNSPLASH_API_KEY")
+        pass
 
-    # ==========================================================
-    # CONTROLE DE REPETIÇÃO
-    # ==========================================================
+    # ======================================================
+    # NORMALIZAÇÃO DE TEXTO
+    # ======================================================
 
-    def _imagem_usada_recentemente(self, url):
+    def _normalizar_texto(self, texto):
+
+        texto = str(texto).strip().lower()
+
+        texto = unicodedata.normalize(
+            "NFKD",
+            texto
+        )
+
+        texto = "".join(
+            caractere
+            for caractere in texto
+            if not unicodedata.combining(caractere)
+        )
+
+        return texto
+
+    # ======================================================
+    # IDENTIFICAÇÃO DA CATEGORIA
+    # ======================================================
+
+    def _obter_pasta_categoria(self, categoria):
+
+        categoria_normalizada = self._normalizar_texto(
+            categoria
+        )
+
+        for nome_categoria, pasta in CATEGORIAS_IMAGENS.items():
+
+            if self._normalizar_texto(nome_categoria) == categoria_normalizada:
+
+                return pasta
+
+        return None
+
+    # ======================================================
+    # LEITURA DO HISTÓRICO
+    # ======================================================
+
+    def _ler_historico(self):
+
         if not os.path.exists(ARQUIVO_CONTROLE_IMAGENS):
-            return False
+            return []
 
-        hoje = datetime.utcnow()
+        historico = []
 
-        with open(ARQUIVO_CONTROLE_IMAGENS, "r", encoding="utf-8") as f:
-            for linha in f:
-                linha = linha.strip()
-                if "|" not in linha:
-                    continue
+        try:
 
-                data_str, url_salva = linha.split("|")
+            with open(
+                ARQUIVO_CONTROLE_IMAGENS,
+                "r",
+                encoding="utf-8"
+            ) as arquivo:
 
-                try:
-                    data_img = datetime.strptime(data_str, "%Y-%m-%d")
-                except:
-                    continue
+                for linha in arquivo:
 
-                if url_salva == url and (hoje - data_img).days < DIAS_BLOQUEIO_IMAGEM:
-                    return True
+                    linha = linha.strip()
 
-        return False
+                    partes = linha.split("|", 2)
 
-    def _registrar_imagem(self, url):
+                    if len(partes) != 3:
+                        continue
+
+                    data, categoria, imagem = partes
+
+                    if not categoria or not imagem:
+                        continue
+
+                    historico.append({
+                        "data": data,
+                        "categoria": categoria,
+                        "imagem": imagem
+                    })
+
+        except Exception as erro:
+
+            print(
+                f"Erro ao ler histórico de imagens: {erro}"
+            )
+
+        return historico
+
+    # ======================================================
+    # GRAVAÇÃO DO HISTÓRICO
+    # ======================================================
+
+    def _registrar_imagem(self, categoria, imagem):
+
+        historico = self._ler_historico()
+
         hoje = datetime.utcnow().strftime("%Y-%m-%d")
-        with open(ARQUIVO_CONTROLE_IMAGENS, "a", encoding="utf-8") as f:
-            f.write(f"{hoje}|{url}\n")
 
-    # ==========================================================
-    # BUSCA PEXELS (OTIMIZADA)
-    # ==========================================================
+        historico.append({
+            "data": hoje,
+            "categoria": categoria,
+            "imagem": imagem
+        })
 
-    def _buscar_pexels(self, query):
-        if not self.pexels_key:
-            return None
-
-        url = "https://api.pexels.com/v1/search"
-        headers = {"Authorization": self.pexels_key}
-        params = {
-            "query": query,
-            "orientation": "landscape",
-            "per_page": 30, # Aumentei para ter mais opções de filtro
-            "size": "large"
-        }
+        # Mantém somente os 400 registros mais recentes.
+        historico = historico[-LIMITE_REGISTROS:]
 
         try:
-            r = requests.get(url, headers=headers, params=params, timeout=10)
-            if r.status_code != 200:
-                return None
 
-            data = r.json()
-            for foto in data.get("photos", []):
-                img_url = foto["src"]["large2x"] # Versão de alta qualidade
+            with open(
+                ARQUIVO_CONTROLE_IMAGENS,
+                "w",
+                encoding="utf-8"
+            ) as arquivo:
 
-                if not self._imagem_usada_recentemente(img_url):
-                    self._registrar_imagem(img_url)
-                    return img_url
-        except:
+                for registro in historico:
+
+                    arquivo.write(
+                        f"{registro['data']}|"
+                        f"{registro['categoria']}|"
+                        f"{registro['imagem']}\n"
+                    )
+
+        except Exception as erro:
+
+            print(
+                f"Erro ao registrar imagem: {erro}"
+            )
+
+    # ======================================================
+    # LOCALIZAÇÃO DAS IMAGENS DA CATEGORIA
+    # ======================================================
+
+    def _listar_imagens(self, pasta):
+
+        caminho_pasta = os.path.join(
+            PASTA_ASSETS,
+            pasta
+        )
+
+        if not os.path.isdir(caminho_pasta):
+
+            print(
+                f"Pasta de imagens não encontrada: {caminho_pasta}"
+            )
+
+            return []
+
+        imagens = []
+
+        for arquivo in os.listdir(caminho_pasta):
+
+            caminho_completo = os.path.join(
+                caminho_pasta,
+                arquivo
+            )
+
+            if not os.path.isfile(caminho_completo):
+                continue
+
+            if arquivo.lower().endswith(EXTENSOES_IMAGENS):
+
+                caminho_relativo = os.path.join(
+                    PASTA_ASSETS,
+                    pasta,
+                    arquivo
+                )
+
+                imagens.append(
+                    caminho_relativo.replace("\\", "/")
+                )
+
+        return sorted(imagens)
+
+    # ======================================================
+    # SELEÇÃO E ROTAÇÃO DAS IMAGENS
+    # ======================================================
+
+    def _buscar_imagem_categoria(self, categoria, pasta):
+
+        imagens = self._listar_imagens(pasta)
+
+        if not imagens:
+
+            print(
+                f"Nenhuma imagem encontrada para: {categoria}"
+            )
+
             return None
+
+        historico = self._ler_historico()
+
+        categoria_normalizada = self._normalizar_texto(
+            categoria
+        )
+
+        # Recupera somente as imagens já utilizadas
+        # nesta categoria.
+
+        imagens_utilizadas = set()
+
+        for registro in historico:
+
+            if self._normalizar_texto(
+                registro["categoria"]
+            ) != categoria_normalizada:
+
+                continue
+
+            imagem = registro["imagem"]
+
+            if imagem in imagens:
+
+                imagens_utilizadas.add(imagem)
+
+        # Se todas as imagens já foram utilizadas,
+        # inicia um novo ciclo para esta categoria.
+
+        if len(imagens_utilizadas) >= len(imagens):
+
+            print(
+                f"Ciclo completo para '{categoria}'. "
+                "Iniciando nova rotação."
+            )
+
+            historico = [
+                registro
+                for registro in historico
+                if self._normalizar_texto(
+                    registro["categoria"]
+                ) != categoria_normalizada
+            ]
+
+            try:
+
+                with open(
+                    ARQUIVO_CONTROLE_IMAGENS,
+                    "w",
+                    encoding="utf-8"
+                ) as arquivo:
+
+                    for registro in historico:
+
+                        arquivo.write(
+                            f"{registro['data']}|"
+                            f"{registro['categoria']}|"
+                            f"{registro['imagem']}\n"
+                        )
+
+            except Exception as erro:
+
+                print(
+                    f"Erro ao reiniciar rotação: {erro}"
+                )
+
+            imagens_utilizadas.clear()
+
+        # Separa as imagens ainda não utilizadas.
+
+        imagens_disponiveis = [
+            imagem
+            for imagem in imagens
+            if imagem not in imagens_utilizadas
+        ]
+
+        if not imagens_disponiveis:
+
+            print(
+                f"Não foi possível selecionar imagem "
+                f"para '{categoria}'."
+            )
+
+            return None
+
+        # Escolha aleatória entre as imagens disponíveis.
+
+        imagem_escolhida = random.choice(
+            imagens_disponiveis
+        )
+
+        # Registra a utilização.
+
+        self._registrar_imagem(
+            categoria_normalizada,
+            imagem_escolhida
+        )
+
+        print(
+            f"Imagem selecionada: {imagem_escolhida}"
+        )
+
+        print(
+            f"Imagens disponíveis nesta categoria: "
+            f"{len(imagens_disponiveis) - 1}"
+        )
+
+        return imagem_escolhida
+
+    # ======================================================
+    # FUNÇÃO PRINCIPAL
+    # ======================================================
+
+    def obter_imagem(self, titulo, categoria):
+
+        print("=" * 55)
+
+        print(
+            f"Selecionando imagem para: {titulo}"
+        )
+
+        print(
+            f"Categoria do artigo: {categoria}"
+        )
+
+        print("=" * 55)
+
+        pasta = self._obter_pasta_categoria(
+            categoria
+        )
+
+        if not pasta:
+
+            print(
+                f"Categoria não reconhecida: {categoria}"
+            )
+
+            return None
+
+        imagem = self._buscar_imagem_categoria(
+            categoria,
+            pasta
+        )
+
+        if imagem:
+
+            return imagem
+
+        print(
+            "Não foi possível obter uma imagem "
+            "no banco próprio."
+        )
 
         return None
-
-    # ==========================================================
-    # BUSCA UNSPLASH (OTIMIZADA)
-    # ==========================================================
-
-    def _buscar_unsplash(self, query):
-        if not self.unsplash_key:
-            return None
-
-        url = "https://api.unsplash.com/search/photos"
-        params = {
-            "query": query,
-            "orientation": "landscape",
-            "per_page": 30,
-            "client_id": self.unsplash_key
-        }
-
-        try:
-            r = requests.get(url, params=params, timeout=10)
-            if r.status_code != 200:
-                return None
-
-            data = r.json()
-            for foto in data.get("results", []):
-                img_url = foto["urls"]["regular"]
-
-                if not self._imagem_usada_recentemente(img_url):
-                    self._registrar_imagem(img_url)
-                    return img_url
-        except:
-            return None
-
-        return None
-
-    # ==========================================================
-    # IMAGEM INSTITUCIONAL (ASSETS)
-    # ==========================================================
-
-    def _buscar_institucional(self):
-        if not os.path.exists(PASTA_ASSETS):
-            return None
-
-        arquivos = sorted([
-            f for f in os.listdir(PASTA_ASSETS)
-            if f.lower().endswith(".jpg")
-        ])
-
-        if not arquivos:
-            return None
-
-        ultimo_usado = None
-        if os.path.exists(ARQUIVO_CONTROLE_IMAGENS):
-            with open(ARQUIVO_CONTROLE_IMAGENS, "r", encoding="utf-8") as f:
-                linhas = f.readlines()
-
-            for linha in reversed(linhas):
-                linha = linha.strip()
-                if "|" not in linha: continue
-                _, url_salva = linha.split("|")
-                if "assets" in url_salva:
-                    ultimo_usado = os.path.basename(url_salva)
-                    break
-
-        indice = (arquivos.index(ultimo_usado) + 1) if ultimo_usado in arquivos else 0
-        if indice >= len(arquivos): indice = 0
-
-        proximo = arquivos[indice]
-        caminho = f"{PASTA_ASSETS}/{proximo}"
-        self._registrar_imagem(caminho)
-        return caminho
-
-    # ==========================================================
-    # FUNÇÃO PRINCIPAL (FOCO EM QUALIDADE VISUAL)
-    # ==========================================================
-
-    def obter_imagem(self, titulo):
-        """
-        Monta uma query profissional e busca nos bancos de imagens gratuitos.
-        """
-        # Adicionando termos de estilo para evitar fotos com cara de "amadoras"
-        estilo_visual = (
-            "professional editorial photography, premium health magazine style, "
-            "high-end commercial photography, photorealistic, natural skin texture, "
-            "soft diffused lighting, cinematic lighting, clean composition, "
-            "modern aesthetic, sophisticated, realistic details, subtle depth of field, "
-            "balanced colors, crisp focus, visually appealing, professional styling, "
-            "authentic lifestyle photography, no amateur look, no stock photo feel"
-        )
-        
-        nicho = (
-            "healthy lifestyle, health, wellness, nutrition, healthy eating, "
-            "balanced diet, weight management, fitness, exercise, body, "
-            "healthy foods, fruits, vegetables, whole foods, protein, vitamins, "
-            "minerals, supplements, recipes, healthy recipes, meal preparation, "
-            "food science, metabolism, digestion, gut health, hydration, "
-            "sleep, energy, longevity, healthy aging, preventive health, "
-            "mental wellness, active lifestyle, healthy habits"
-        )
-        
-        # Query refinada em inglês (Pexels e Unsplash funcionam muito melhor assim)
-        query_profissional = f"{estilo_visual}, {nicho}, {titulo}"
-
-        print(f"Buscando imagem profissional para: {titulo}...")
-
-        # 1️⃣ Pexels
-        img = self._buscar_pexels(query_profissional)
-        if img:
-            return img
-
-        # 2️⃣ Unsplash
-        img = self._buscar_unsplash(query_profissional)
-        if img:
-            return img
-
-        # 3️⃣ Fallback para Assets Locais
-        print("Bancos de imagens falharam ou repetiram. Usando imagem institucional...")
-        return self._buscar_institucional()
