@@ -66,7 +66,7 @@ TEST_MODE = (
 # UTILIDADES DE TEMPO
 # ==========================================================
 
-def obter_horario_brasilia():
+def _horario_brasilia():
     """
     Retorna data e hora atuais no horário de Brasília.
     """
@@ -328,7 +328,7 @@ def tema_usado_recentemente(titulo):
     ):
         return False
 
-    agora = obter_horario_brasilia()
+    agora = _horario_brasilia()
 
     with open(
         ARQUIVO_CONTROLE_TEMAS,
@@ -380,7 +380,7 @@ def tema_usado_recentemente(titulo):
 
 def registrar_tema(titulo):
 
-    hoje = obter_horario_brasilia().strftime(
+    hoje = _horario_brasilia().strftime(
         "%Y-%m-%d"
     )
 
@@ -1145,7 +1145,7 @@ def gerar_tags_seo(titulo, texto):
 # CONSTRUIR SERVIÇO BLOGGER
 # ==========================================================
 
-def obter_servico_blogger():
+def _servico_blogger():
 
     credenciais = (
         Credentials.from_authorized_user_file(
@@ -1164,7 +1164,7 @@ def obter_servico_blogger():
 # INFORMAÇÕES INICIAIS
 # ==========================================================
 
-agora = obter_horario_brasilia()
+agora = _horario_brasilia()
 
 data_hoje = agora.strftime(
     "%Y-%m-%d"
@@ -1339,9 +1339,9 @@ if TEST_MODE:
     # ------------------------------------------------------
 
     imagem = imagem_engine.obter_imagem(
-        titulo
+        titulo,
+        categoria
     )
-
 
     # ------------------------------------------------------
     # HTML
@@ -1721,7 +1721,8 @@ print(
 )
 
 imagem = imagem_engine.obter_imagem(
-    titulo
+    titulo,
+    categoria
 )
 
 
