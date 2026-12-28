@@ -57,12 +57,12 @@ FORCAR_POSTAGEM = (
 )
 
 TEST_MODE = (
-    os.getenv("TEST_MODE", "false").strip().lower()
+    os.getenv("TEST_MODE", "true").strip().lower()
     in ("true", "1", "yes", "sim")
 )
 
 TEST_PUBLICAR = (
-    os.getenv("TEST_PUBLICAR", "0").strip().lower()
+    os.getenv("TEST_PUBLICAR", "1").strip().lower()
     in ("true", "1", "yes", "sim")
 )
 
