@@ -140,19 +140,8 @@ class ImageEngine:
     # GRAVAÇÃO DO HISTÓRICO
     # ======================================================
 
-    def _registrar_imagem(self, categoria, imagem):
+    def _salvar_historico(self, historico):
 
-        historico = self._ler_historico()
-
-        hoje = datetime.utcnow().strftime("%Y-%m-%d")
-
-        historico.append({
-            "data": hoje,
-            "categoria": categoria,
-            "imagem": imagem
-        })
-
-        # Mantém somente os 400 registros mais recentes.
         historico = historico[-LIMITE_REGISTROS:]
 
         try:
@@ -171,11 +160,115 @@ class ImageEngine:
                         f"{registro['imagem']}\n"
                     )
 
+            return True
+
         except Exception as erro:
 
             print(
-                f"Erro ao registrar imagem: {erro}"
+                f"Erro ao salvar histórico de imagens: {erro}"
             )
+
+            return False
+
+    # ======================================================
+    # REGISTRO DE IMAGEM PUBLICADA
+    # ======================================================
+
+    def registrar_imagem(self, categoria, imagem):
+
+        if not imagem:
+
+            print(
+                "Nenhuma imagem informada para registro."
+            )
+
+            return False
+
+        categoria_normalizada = self._normalizar_texto(
+            categoria
+        )
+
+        pasta = self._obter_pasta_categoria(
+            categoria
+        )
+
+        if not pasta:
+
+            print(
+                f"Categoria não reconhecida: {categoria}"
+            )
+
+            return False
+
+        imagens_categoria = self._listar_imagens(
+            pasta
+        )
+
+        if imagem not in imagens_categoria:
+
+            print(
+                f"A imagem não pertence à categoria "
+                f"'{categoria}': {imagem}"
+            )
+
+            return False
+
+        historico = self._ler_historico()
+
+        imagens_utilizadas = set()
+
+        for registro in historico:
+
+            if self._normalizar_texto(
+                registro["categoria"]
+            ) != categoria_normalizada:
+
+                continue
+
+            if registro["imagem"] in imagens_categoria:
+
+                imagens_utilizadas.add(
+                    registro["imagem"]
+                )
+
+        # Se todas as imagens já foram utilizadas,
+        # o novo ciclo começa somente agora,
+        # após a publicação confirmada.
+
+        if len(imagens_utilizadas) >= len(imagens_categoria):
+
+            print(
+                f"Ciclo completo para '{categoria}'. "
+                "Registrando novo ciclo."
+            )
+
+            historico = [
+                registro
+                for registro in historico
+                if self._normalizar_texto(
+                    registro["categoria"]
+                ) != categoria_normalizada
+            ]
+
+        hoje = datetime.utcnow().strftime(
+            "%Y-%m-%d"
+        )
+
+        historico.append({
+            "data": hoje,
+            "categoria": categoria_normalizada,
+            "imagem": imagem
+        })
+
+        if self._salvar_historico(historico):
+
+            print(
+                f"Imagem registrada com sucesso: {imagem}"
+            )
+
+            return True
+
+        return False
 
     # ======================================================
     # LOCALIZAÇÃO DAS IMAGENS DA CATEGORIA
@@ -228,7 +321,9 @@ class ImageEngine:
 
     def _buscar_imagem_categoria(self, categoria, pasta):
 
-        imagens = self._listar_imagens(pasta)
+        imagens = self._listar_imagens(
+            pasta
+        )
 
         if not imagens:
 
@@ -263,45 +358,20 @@ class ImageEngine:
 
                 imagens_utilizadas.add(imagem)
 
-        # Se todas as imagens já foram utilizadas,
-        # inicia um novo ciclo para esta categoria.
+        # Se todas já foram utilizadas, seleciona
+        # uma imagem para o próximo ciclo.
+        #
+        # IMPORTANTE:
+        # Não apaga o histórico neste momento.
+        # O histórico só será reiniciado quando
+        # a publicação for confirmada.
 
         if len(imagens_utilizadas) >= len(imagens):
 
             print(
                 f"Ciclo completo para '{categoria}'. "
-                "Iniciando nova rotação."
+                "Próxima imagem iniciará um novo ciclo."
             )
-
-            historico = [
-                registro
-                for registro in historico
-                if self._normalizar_texto(
-                    registro["categoria"]
-                ) != categoria_normalizada
-            ]
-
-            try:
-
-                with open(
-                    ARQUIVO_CONTROLE_IMAGENS,
-                    "w",
-                    encoding="utf-8"
-                ) as arquivo:
-
-                    for registro in historico:
-
-                        arquivo.write(
-                            f"{registro['data']}|"
-                            f"{registro['categoria']}|"
-                            f"{registro['imagem']}\n"
-                        )
-
-            except Exception as erro:
-
-                print(
-                    f"Erro ao reiniciar rotação: {erro}"
-                )
 
             imagens_utilizadas.clear()
 
@@ -328,12 +398,9 @@ class ImageEngine:
             imagens_disponiveis
         )
 
-        # Registra a utilização.
-
-        self._registrar_imagem(
-            categoria_normalizada,
-            imagem_escolhida
-        )
+        # NÃO REGISTRA A IMAGEM AQUI.
+        # O registro será feito somente após
+        # a confirmação da publicação no Blogger.
 
         print(
             f"Imagem selecionada: {imagem_escolhida}"
@@ -341,7 +408,7 @@ class ImageEngine:
 
         print(
             f"Imagens disponíveis nesta categoria: "
-            f"{len(imagens_disponiveis) - 1}"
+            f"{len(imagens_disponiveis)}"
         )
 
         return imagem_escolhida
