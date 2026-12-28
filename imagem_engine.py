@@ -4,7 +4,7 @@
 import os
 import random
 import unicodedata
-
+from urllib.parse import quote
 from datetime import datetime
 
 from configuracoes import ARQUIVO_CONTROLE_IMAGENS
@@ -21,27 +21,34 @@ EXTENSOES_IMAGENS = (
     ".webp"
 )
 
+# ==========================================================
+# CONFIGURAÇÃO DO REPOSITÓRIO GITHUB
+# ==========================================================
+
+GITHUB_USUARIO = "marcodaher-diario"
+GITHUB_REPOSITORIO = "emagrecer_saude_bot"
+GITHUB_BRANCH = "main"
+
+GITHUB_RAW_BASE = (
+    f"https://raw.githubusercontent.com/"
+    f"{GITHUB_USUARIO}/"
+    f"{GITHUB_REPOSITORIO}/"
+    f"{GITHUB_BRANCH}/"
+)
+
 
 # ==========================================================
 # CATEGORIAS E RESPECTIVAS PASTAS
 # ==========================================================
 
 CATEGORIAS_IMAGENS = {
-
     "emagrecimento saudável": "emagrecimento",
-
     "metabolismo": "metabolismo",
-
     "nutrição": "nutricao",
-
     "exercícios": "exercicios",
-
     "vida saudável": "vida_saudavel",
-
     "receitas funcionais": "receitas_funcionais",
-
     "novidades e técnicas atuais": "novidades_tecnicas"
-
 }
 
 
@@ -88,6 +95,40 @@ class ImageEngine:
                 return pasta
 
         return None
+
+    # ======================================================
+    # CONVERSÃO DO CAMINHO LOCAL EM URL PÚBLICA
+    # ======================================================
+
+    def obter_url_publica(self, imagem):
+
+        if not imagem:
+            print("Nenhuma imagem informada para conversão.")
+            return None
+
+        caminho = str(imagem).replace("\\", "/").strip()
+
+        # Impede caminhos externos à pasta assets.
+        if not caminho.startswith("assets/"):
+
+            print(
+                f"Caminho de imagem inválido para conversão: {caminho}"
+            )
+
+            return None
+
+        # Codifica espaços e caracteres especiais,
+        # preservando as barras das pastas.
+        caminho_codificado = quote(
+            caminho,
+            safe="/"
+        )
+
+        url = GITHUB_RAW_BASE + caminho_codificado
+
+        print(f"URL pública da imagem: {url}")
+
+        return url
 
     # ======================================================
     # LEITURA DO HISTÓRICO
