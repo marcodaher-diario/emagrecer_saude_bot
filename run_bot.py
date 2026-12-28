@@ -1690,15 +1690,37 @@ imagem_engine = ImageEngine()
 
 
 # ==========================================================
-# ROTAÇÃO DE CATEGORIA
+# ROTAÇÃO DIÁRIA DE CATEGORIA
 # ==========================================================
+# Segunda-feira: categoria 1
+# Terça-feira: categoria 2
+# Quarta-feira: categoria 3
+# Quinta-feira: categoria 4
+# Sexta-feira: categoria 5
+# Sábado: categoria 6
+# Domingo: categoria 7
+# A data é calculada pelo horário de Brasília.
 
-categoria = random.choice(
+indice_categoria = agora.weekday() % len(
     CATEGORIAS_EDITORIAIS
 )
 
+dias_semana = [
+    "segunda-feira",
+    "terça-feira",
+    "quarta-feira",
+    "quinta-feira",
+    "sexta-feira",
+    "sábado",
+    "domingo"
+]
+
+categoria = CATEGORIAS_EDITORIAIS[
+    indice_categoria
+]
+
 print(
-    f"Categoria selecionada: "
+    f"Categoria do dia ({dias_semana[agora.weekday()]}): "
     f"{categoria}"
 )
 
