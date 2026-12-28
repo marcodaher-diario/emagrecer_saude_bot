@@ -2,14 +2,41 @@ name: Bot Emagrecer com Saúde
 
 on:
   schedule:
-    - cron: '0 18 * * 2,4,6'  # 15:00 Brasil (UTC 18:00) Ter, Qui, Sáb
+    # Todos os dias às 15:23 no horário de Brasília (18:23 UTC).
+    # O minuto 23 evita o início da hora, período de maior carga no GitHub Actions.
+    - cron: '23 18 * * *'
 
   workflow_dispatch:
     inputs:
       test_mode:
-        description: "Ativar modo teste? (true ou false)"
-        required: false
+        description: "Ativar modo teste?"
+        type: choice
+        required: true
         default: "false"
+        options:
+          - "false"
+          - "true"
+      test_tema:
+        description: "1=Emagrecimento; 2=Metabolismo; 3=Nutrição; 4=Exercícios; 5=Vida saudável; 6=Receitas funcionais; 7=Novidades e técnicas atuais"
+        type: choice
+        required: true
+        default: "1"
+        options:
+          - "1"
+          - "2"
+          - "3"
+          - "4"
+          - "5"
+          - "6"
+          - "7"
+      test_publicar:
+        description: "Publicar de verdade? 0 = rascunho; 1 = publicar"
+        type: choice
+        required: true
+        default: "0"
+        options:
+          - "0"
+          - "1"
 
 permissions:
   contents: write
@@ -44,17 +71,16 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           UNSPLASH_API_KEY: ${{ secrets.UNSPLASH_API_KEY }}
-          # Ajuste para garantir que o valor não venha vazio no agendamento (cron)
-          TEST_MODE: ${{ github.event.inputs.test_mode || 'false' }}
+          TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.test_mode || 'false' }}
+          TEST_TEMA: ${{ github.event.inputs.test_tema || '1' }}
+          TEST_PUBLICAR: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.test_publicar || '0' }}
         run: python -u run_bot.py
 
       - name: Commitar arquivos de controle automaticamente
         run: |
-          # Corrigido o e-mail (removido o colchete extra)
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
-          # Verifica e adiciona os arquivos de controle se existirem
           [ -f controle_agendamentos.txt ] && git add controle_agendamentos.txt
           [ -f controle_temas_usados.txt ] && git add controle_temas_usados.txt
           [ -f controle_imagens.txt ] && git add controle_imagens.txt
