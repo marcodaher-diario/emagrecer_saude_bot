@@ -6,3 +6,4 @@
 2026-12-28|vida saudavel|assets/vida_saudavel/pexels-gustavo-fring-5163453.jpg
 2026-12-29|receitas funcionais|assets/receitas_funcionais/pexels-yaroslav-shuraev-8845106.jpg
 2026-12-29|novidades e tecnicas atuais|assets/novidades_tecnicas/pexels-jonathanborba-15831836.jpg
+2026-12-29|metabolismo|assets/metabolismo/pexels-mikhail-nilov-8851603.jpg
