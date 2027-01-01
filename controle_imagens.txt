@@ -9,3 +9,4 @@
 2026-12-29|metabolismo|assets/metabolismo/pexels-mikhail-nilov-8851603.jpg
 2026-12-31|vida saudavel|assets/vida_saudavel/pexels-kampus-7492954.jpg
 2026-12-31|exercicios|assets/exercicios/pexels-silverkblack-23224743.jpg
+2027-01-01|vida saudavel|assets/vida_saudavel/pexels-kampus-6298347.jpg
